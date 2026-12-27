@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El balón y la derivada</title>
+<style>
+:root{--fondo:#fdf9ec;--panel:#fff;--borde:#d9cdb4;--texto:#1f1f1f;--suave:#5c5c5c;--azul:#15579b;--naranja:#c75c00;--verde:#1b7a4e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 40px}
+h1{color:var(--azul);margin:0 0 4px;font-size:1.7rem}
+h2{color:var(--azul);font-size:1.15rem;margin:0 0 8px}
+p{margin:0 0 10px}
+section{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:16px;margin-top:14px}
+.fila{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:8px 0}
+button,input,select{font:inherit}
+button{background:#fff;border:1px solid var(--azul);color:var(--azul);border-radius:7px;padding:6px 14px;cursor:pointer}
+button.activo,button.principal{background:var(--azul);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+input[type=number]{width:96px;padding:5px 8px;border:1px solid var(--borde);border-radius:7px}
+select{padding:5px 8px;border:1px solid var(--borde);border-radius:7px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--azul)}
+.lienzos{display:grid;grid-template-columns:170px 1fr 1fr;gap:10px}
+.lienzos canvas{width:100%;height:340px;display:block;border:1px solid var(--borde);border-radius:8px;background:#fff}
+.datos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.dato{border:1px solid var(--borde);border-radius:8px;padding:8px 10px}
+.dato span{display:block;font-size:.8rem;color:var(--suave)}
+.dato b{font-size:1.1rem}
+.tabla{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--borde);padding:5px 8px;text-align:right;white-space:nowrap}
+footer{font-size:.85rem;color:var(--suave);margin-top:18px}
+a{color:var(--azul)}
+@media(max-width:760px){.lienzos{grid-template-columns:1fr}.lienzos canvas{height:280px}.datos{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>El balón y la derivada</h1>
+<p>Un balón sale de la mano hacia arriba. Su altura en metros, a los t segundos, es <b id="formula">h(t) = 15t − 5t²</b>. Datos hipotéticos, con g = 10 m/s² y sin resistencia del aire.</p>
+
+<section>
+  <h2>Antes: anota tu predicción</h2>
+  <p>Con h(t) = 15t − 5t², ¿qué velocidad crees que tiene el balón en cada momento? La velocidad aparece cuando guardes tus dos respuestas. Si sube es positiva y si baja es negativa.</p>
+  <div class="fila">
+    <label>En t = 1 s <input type="number" id="pred1" step="any"> m/s</label>
+    <label>En el punto más alto <input type="number" id="pred2" step="any"> m/s</label>
+    <button class="principal" id="guardar">Guardar predicción</button>
+  </div>
+  <p id="avisoPred" aria-live="polite"></p>
+</section>
+
+<section>
+  <h2>Durante: explora</h2>
+  <p>Mueve el tiempo y observa el balón. Anota los instantes t = 1 s, 1,5 s y 2 s. Luego quédate en t = 1 s, cambia Δ de 1 a 0,01 y mira a qué número se acerca la pendiente de la secante.</p>
+  <div class="fila">
+    <span>Velocidad de salida:</span>
+    <button data-v0="15" class="activo">15 m/s</button>
+    <button data-v0="20">20 m/s</button>
+    <button data-v0="25">25 m/s</button>
+    <label>Δ (s) <select id="delta"><option value="1">1</option><option value="0.5">0,5</option><option value="0.1">0,1</option><option value="0.01">0,01</option></select></label>
+  </div>
+  <div class="fila">
+    <button class="principal" id="lanzar">Lanzar</button>
+    <label>t = <input type="number" id="tNum" min="0" step="0.1" value="0"> s</label>
+    <button id="anotar">Anotar este instante</button>
+  </div>
+  <input type="range" id="tRango" min="0" max="3" step="0.01" value="0" aria-label="Tiempo en segundos">
+  <div class="lienzos">
+    <canvas id="cBalon" role="img" aria-label="Balón subiendo y bajando"></canvas>
+    <canvas id="cAltura" role="img" aria-label="Gráfica de altura contra tiempo con secante y tangente"></canvas>
+    <canvas id="cVel" role="img" aria-label="Gráfica de velocidad contra tiempo"></canvas>
+  </div>
+  <div class="datos">
+    <div class="dato"><span>Altura h(t)</span><b id="dAltura"></b></div>
+    <div class="dato"><span>Velocidad v(t)</span><b id="dVel"></b></div>
+    <div class="dato"><span>Pendiente de la secante</span><b id="dSec"></b></div>
+    <div class="dato"><span>El balón</span><b id="dEstado"></b></div>
+  </div>
+</section>
+
+<section>
+  <h2>Tu registro</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>v0 (m/s)</th><th>t (s)</th><th>h (m)</th><th>v (m/s)</th><th>Δ (s)</th><th>Secante (m/s)</th></tr></thead>
+    <tbody id="registro"></tbody>
+  </table></div>
+  <div class="fila"><button id="csv" disabled>Descargar registro</button><button id="borrar" disabled>Borrar registro</button></div>
+</section>
+
+<section>
+  <h2>Después: explica en tu cuaderno</h2>
+  <p>Compara tu predicción con lo que viste. ¿Por qué la velocidad cambia de signo? ¿Por qué en t = 1 s y en t = 2 s el balón está a la misma altura y no tiene la misma velocidad? ¿Qué relación hay entre la recta tangente de la primera gráfica y el valor de la segunda?</p>
+  <h2>Comprueba</h2>
+  <p>Calcula v(t) con el cociente incremental y compara con el simulador en dos instantes. Revisa las unidades: la altura va en metros y la velocidad en metros por segundo. El modelo vale mientras el balón está en el aire y no toma en cuenta la resistencia del aire.</p>
+</section>
+
+<footer>
+  John Macancela · TIC · Universidad de Cuenca. Parte de mi <a href="https://johnmacancela-pixel.github.io/simulador-fisic/" target="_blank" rel="noopener">simulador de tiro parabólico</a>, donde se puede ver qué cambia con resistencia del aire. Rehecho para esta clase con ayuda de Claude (Anthropic, 2026).
+</footer>
+</main>
+
+<script>
+'use strict';
+const G = 10;
+const $ = id => document.getElementById(id);
+let v0 = 15, t = 0, revelado = false, anim = null;
+const registros = [];
+
+const h = x => v0 * x - 0.5 * G * x * x;
+const v = x => v0 - G * x;
+const T = () => 2 * v0 / G;
+const secante = (x, d) => (h(x + d) - h(x)) / d;
+const num = (x, n = 2) => (Math.abs(x) < 0.5 * 10 ** -n ? 0 : x).toFixed(n).replace('.', ',').replace('-', '−');
+
+function lienzo(id) {
+  const c = $(id), r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+  g.font = '12px system-ui, Arial, sans-serif';
+  return { g, w: r.width, alto: r.height };
+}
+function linea(g, x1, y1, x2, y2, color, ancho = 1, guiones = []) {
+  g.save(); g.strokeStyle = color; g.lineWidth = ancho; g.setLineDash(guiones);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore();
+}
+function punto(g, x, y, color, r = 5) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill(); }
+
+function dibujarBalon() {
+  const { g, w, alto } = lienzo('cBalon');
+  const max = 35, base = alto - 30, py = m => base - (m / max) * (alto - 55);
+  g.fillStyle = '#5c5c5c'; g.textAlign = 'right';
+  for (let m = 0; m <= max; m += 5) { linea(g, 40, py(m), w - 10, py(m), '#eee3c8'); g.fillText(m + ' m', 36, py(m) + 4); }
+  linea(g, 40, base, w - 10, base, '#1b7a4e', 3);
+  const x = w / 2 + 14, y = py(Math.max(0, h(t)));
+  punto(g, x, y, '#e8710a', 10);
+  if (revelado && Math.abs(v(t)) > 0.05) {
+    const largo = v(t) * 2.2;
+    linea(g, x + 22, y, x + 22, y - largo, '#15579b', 3);
+    const s = Math.sign(largo);
+    linea(g, x + 22, y - largo, x + 17, y - largo + 7 * s, '#15579b', 3);
+    linea(g, x + 22, y - largo, x + 27, y - largo + 7 * s, '#15579b', 3);
+  }
+}
+
+function ejes(c, ymin, ymax, paso, titulo) {
+  const { g, w, alto } = c, izq = 38, der = 10, arr = 28, aba = 34, tmax = T();
+  const px = x => izq + (x / tmax) * (w - izq - der);
+  const py = y => arr + ((ymax - y) / (ymax - ymin)) * (alto - arr - aba);
+  g.fillStyle = '#5c5c5c'; g.textAlign = 'right';
+  for (let y = ymin; y <= ymax; y += paso) { linea(g, izq, py(y), w - der, py(y), '#eee3c8'); g.fillText(num(y, 0), izq - 5, py(y) + 4); }
+  g.textAlign = 'center';
+  for (let x = 0; x <= tmax + 1e-9; x += 1) { linea(g, px(x), arr, px(x), alto - aba, '#eee3c8'); g.fillText(x, px(x), alto - aba + 15); }
+  g.fillText('tiempo t (s)', (izq + w - der) / 2, alto - 6);
+  g.textAlign = 'left'; g.fillStyle = '#1f1f1f'; g.fillText(titulo, izq, 16);
+  return { px, py, izq, der, arr, aba };
+}
+
+function dibujarAltura() {
+  const c = lienzo('cAltura'), { g, w, alto } = c, d = +$('delta').value;
+  const ymax = Math.ceil((v0 * v0 / (2 * G)) / 5 + 1) * 5;
+  const e = ejes(c, 0, ymax, 5, 'altura h (m)');
+  g.save(); g.beginPath(); g.rect(e.izq, e.arr, w - e.izq - e.der, alto - e.arr - e.aba); g.clip();
+  g.strokeStyle = '#15579b'; g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i <= 150; i++) { const x = T() * i / 150; i ? g.lineTo(e.px(x), e.py(h(x))) : g.moveTo(e.px(x), e.py(h(x))); }
+  g.stroke();
+  if (revelado) {
+    const recta = (m, color, guiones) => linea(g, e.px(t - 0.8), e.py(h(t) - 0.8 * m), e.px(t + 1.2), e.py(h(t) + 1.2 * m), color, 2, guiones);
+    recta(secante(t, d), '#e8710a', []);
+    recta(v(t), '#1b7a4e', [7, 5]);
+    punto(g, e.px(t + d), e.py(h(t + d)), '#e8710a', 4);
+  }
+  punto(g, e.px(t), e.py(h(t)), '#1f1f1f');
+  g.restore();
+  if (revelado) {
+    g.textAlign = 'right';
+    g.fillStyle = '#c75c00'; g.fillText('— secante', w - 12, 14);
+    g.fillStyle = '#1b7a4e'; g.fillText('- - tangente', w - 12, 27);
+  }
+}
+
+function dibujarVelocidad() {
+  const c = lienzo('cVel'), { g, w, alto } = c;
+  const e = ejes(c, -30, 30, 10, 'velocidad v (m/s)');
+  linea(g, e.izq, e.py(0), w - e.der, e.py(0), '#1f1f1f', 1.5);
+  if (!revelado) {
+    g.textAlign = 'center'; g.fillStyle = '#c75c00';
+    g.fillText('Guarda tu predicción para verla', w / 2 + 14, alto / 2 - 30);
+    return;
+  }
+  linea(g, e.px(0), e.py(v0), e.px(T()), e.py(-v0), '#15579b', 2.5);
+  linea(g, e.px(t), e.py(0), e.px(t), e.py(v(t)), '#1f1f1f', 1, [3, 3]);
+  punto(g, e.px(t), e.py(v(t)), '#e8710a', 6);
+}
+
+function pintar() {
+  const d = +$('delta').value;
+  dibujarBalon(); dibujarAltura(); dibujarVelocidad();
+  $('formula').textContent = `h(t) = ${v0}t − 5t²`;
+  $('dAltura').textContent = num(h(t)) + ' m';
+  $('dVel').textContent = revelado ? num(v(t)) + ' m/s' : '?';
+  $('dSec').textContent = revelado ? num(secante(t, d)) + ' m/s' : '?';
+  $('dEstado').textContent = !revelado ? '?' : Math.abs(v(t)) < 0.05 ? 'está en lo más alto' : v(t) > 0 ? 'sube' : 'baja';
+}
+
+function ponerTiempo(x, escribir = true) {
+  t = Math.min(T(), Math.max(0, Math.round(x * 100) / 100));
+  $('tRango').value = t;
+  if (escribir) $('tNum').value = t;
+  pintar();
+}
+function detener() { if (anim) cancelAnimationFrame(anim); anim = null; $('lanzar').textContent = 'Lanzar'; }
+
+$('lanzar').onclick = () => {
+  if (anim) { detener(); return; }
+  if (t >= T()) t = 0;
+  const inicio = performance.now() - t * 2000;   // a la mitad de la velocidad real
+  $('lanzar').textContent = 'Pausar';
+  const cuadro = ahora => {
+    ponerTiempo((ahora - inicio) / 2000);
+    if (t >= T()) detener(); else anim = requestAnimationFrame(cuadro);
+  };
+  anim = requestAnimationFrame(cuadro);
+};
+$('tRango').oninput = e => { detener(); ponerTiempo(+e.target.value); };
+$('tNum').oninput = e => { detener(); if (e.target.value !== '') ponerTiempo(+e.target.value, false); };
+$('delta').onchange = pintar;
+document.querySelectorAll('[data-v0]').forEach(b => b.onclick = () => {
+  detener(); v0 = +b.dataset.v0;
+  document.querySelectorAll('[data-v0]').forEach(o => o.classList.toggle('activo', o === b));
+  $('tRango').max = T(); $('tNum').max = T();
+  ponerTiempo(Math.min(t, T()));
+});
+$('guardar').onclick = () => {
+  const a = $('pred1').value, b = $('pred2').value;
+  if (a === '' || b === '') { $('avisoPred').textContent = 'Escribe las dos respuestas. No importa si aún no estás seguro.'; return; }
+  revelado = true;
+  $('pred1').disabled = $('pred2').disabled = $('guardar').disabled = true;
+  $('avisoPred').textContent = `Guardado: en t = 1 s, ${num(+a, 1)} m/s; en el punto más alto, ${num(+b, 1)} m/s. Ahora compruébalo abajo.`;
+  pintar();
+};
+
+function pintarRegistro() {
+  $('registro').innerHTML = registros.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('');
+  $('csv').disabled = $('borrar').disabled = registros.length === 0;
+}
+$('anotar').onclick = () => {
+  const d = +$('delta').value;
+  registros.push([v0, num(t), num(h(t)), revelado ? num(v(t)) : '?', String(d).replace('.', ','), revelado ? num(secante(t, d)) : '?']);
+  pintarRegistro();
+};
+$('borrar').onclick = () => { registros.length = 0; pintarRegistro(); };
+$('csv').onclick = () => {
+  const texto = '\ufeffv0;t;h;v;delta;secante\n' + registros.map(r => r.join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'registro_balon.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+window.addEventListener('resize', pintar);
+window.addEventListener('load', pintar);
+</script>
+</body>
+</html>
